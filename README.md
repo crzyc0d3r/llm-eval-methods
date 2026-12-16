@@ -1,4 +1,4 @@
-# llm-eval-methods
+# Eleven methods for evaluating LLMs
 
 Eleven LLM evaluation methods implemented as one small, pluggable Python toolkit — runnable entirely offline.
 
@@ -24,56 +24,26 @@ Everything runs with no API key: judge-based methods accept any client with `com
 
 ## Choosing a method
 
-```mermaid
-flowchart TD
-    START{What is the unit\nunder evaluation?} --> SINGLE[Single response]
-    START --> AGENT[Agent run]
-    START --> CONV[Conversation]
-
-    AGENT --> T["Trajectory accuracy\npath vs expected; outcome scored separately"]
-    CONV --> M["Multi-turn eval\nrole adherence, retention, coherence"]
-
-    SINGLE --> HASREF{Reference\navailable?}
-    HASREF -->|yes| B[BLEU: precision + brevity]
-    HASREF -->|yes| R[ROUGE: recall / LCS]
-    HASREF -->|yes| BS[BERTScore: semantic match]
-    HASREF -->|no| HARD{Hard ordered\nrequirements?}
-    HARD -->|yes| D[DAG rubric tree]
-    HARD -->|no| G[G-Eval criteria scoring]
-    G --> P[Pairwise judge\nfor A/B comparisons]
-    G --> JU[LLM jury\naverages judge families]
-    P --> JU
-
-    HU[Human eval] -.calibrates.-> G
-    HU -.calibrates.-> JU
-
-    T --> S["Safety gate (parallel):\nbias, toxicity, PII"]
-    M --> S
-    B --> S
-    R --> S
-    BS --> S
-    D --> S
-    JU --> S
-```
+![Eleven methods for evaluating LLMs · Architecture and data flow](docs/architecture.svg)
 
 ## Code map
 
 | File | Responsibility |
 |------|----------------|
-| `llm_eval/bleu.py` | Corpus-level BLEU: clipped n-gram precisions, brevity penalty, multi-reference, smoothing |
-| `llm_eval/rouge.py` | ROUGE-N and ROUGE-L (LCS) with precision/recall/F1 per reference, best-F1 multi-ref |
-| `llm_eval/bertscore.py` | Greedy cosine token matching over a pluggable `Embedder`; ships a deterministic `HashingEmbedder`; optional baseline rescaling |
-| `llm_eval/judges.py` | The judge interface: `JudgeResponse` (text + score-token probabilities), `MockJudge` (deterministic, with bias/position/length knobs), `OpenAIChatJudge` (stdlib HTTP client, logprobs) |
-| `llm_eval/geval.py` | Two-phase G-Eval: auto-generate evaluation steps from criteria, then probability-weighted 1-5 scoring |
-| `llm_eval/pairwise.py` | A/B judgment run in both orders; only order-consistent verdicts win; reports length gap |
-| `llm_eval/juries.py` | Runs a G-Eval grader under several judges; mean, per-judge scores, spread |
-| `llm_eval/human_eval.py` | Fleiss' kappa, rubric aggregation, Pearson/Spearman judge-vs-human calibration |
-| `llm_eval/dag.py` | Decision-tree evaluator (`Node`/`Leaf`), path capture, example hard-requirements rubric |
-| `llm_eval/trajectory.py` | Tool-call path scoring: exact, in-order (LCS), any-order P/R/F1 — outcome kept separate |
-| `llm_eval/multiturn.py` | Conversation-level checks: role adherence, retention probes, coherence |
-| `llm_eval/safety.py` | Parallel PII/toxicity/bias gates with masked findings; any flag fails the output |
-| `demo.py` | Worked example for each method, including the BLEU-vs-BERTScore paraphrase failure |
-| `tests/test_metrics.py` | Sanity tests for all eleven methods (plain asserts; pytest-compatible) |
+| [`llm_eval/bleu.py`](llm_eval/bleu.py) | Corpus-level BLEU: clipped n-gram precisions, brevity penalty, multi-reference, smoothing |
+| [`llm_eval/rouge.py`](llm_eval/rouge.py) | ROUGE-N and ROUGE-L (LCS) with precision/recall/F1 per reference, best-F1 multi-ref |
+| [`llm_eval/bertscore.py`](llm_eval/bertscore.py) | Greedy cosine token matching over a pluggable `Embedder`; ships a deterministic `HashingEmbedder`; optional baseline rescaling |
+| [`llm_eval/judges.py`](llm_eval/judges.py) | The judge interface: `JudgeResponse` (text + score-token probabilities), `MockJudge` (deterministic, with bias/position/length knobs), `OpenAIChatJudge` (stdlib HTTP client, logprobs) |
+| [`llm_eval/geval.py`](llm_eval/geval.py) | Two-phase G-Eval: auto-generate evaluation steps from criteria, then probability-weighted 1-5 scoring |
+| [`llm_eval/pairwise.py`](llm_eval/pairwise.py) | A/B judgment run in both orders; only order-consistent verdicts win; reports length gap |
+| [`llm_eval/juries.py`](llm_eval/juries.py) | Runs a G-Eval grader under several judges; mean, per-judge scores, spread |
+| [`llm_eval/human_eval.py`](llm_eval/human_eval.py) | Fleiss' kappa, rubric aggregation, Pearson/Spearman judge-vs-human calibration |
+| [`llm_eval/dag.py`](llm_eval/dag.py) | Decision-tree evaluator (`Node`/`Leaf`), path capture, example hard-requirements rubric |
+| [`llm_eval/trajectory.py`](llm_eval/trajectory.py) | Tool-call path scoring: exact, in-order (LCS), any-order P/R/F1 — outcome kept separate |
+| [`llm_eval/multiturn.py`](llm_eval/multiturn.py) | Conversation-level checks: role adherence, retention probes, coherence |
+| [`llm_eval/safety.py`](llm_eval/safety.py) | Parallel PII/toxicity/bias gates with masked findings; any flag fails the output |
+| [`demo.py`](demo.py) | Worked example for each method, including the BLEU-vs-BERTScore paraphrase failure |
+| [`tests/test_metrics.py`](tests/test_metrics.py) | Sanity tests for all eleven methods (plain asserts; pytest-compatible) |
 
 How the pieces fit: the three reference metrics and the three deterministic system checks (DAG, trajectory, multi-turn) are pure functions. Everything judge-based flows through `judges.py` — `geval.py` builds on it, `pairwise.py` and `juries.py` build on both, and `human_eval.py` closes the loop by measuring how well any judge tracks human labels. `safety.py` sits beside all of them as a gate.
 
